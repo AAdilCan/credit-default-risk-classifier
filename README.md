@@ -17,7 +17,7 @@ I'm building this to go past "train XGBoost, report accuracy". The questions I c
 ## Status
 
 - [x] Scaffold, typed config, checksum-verified download, EDA
-- [ ] Data layer: cleaning, schema validation, splits, feature engineering
+- [x] Data layer: cleaning, schema validation, splits, feature engineering
 - [ ] Model zoo + imbalance strategies + CV comparison
 - [ ] Optuna tuning, training pipeline, CLI
 - [ ] Evaluation: ROC/PR, calibration, cost-aware threshold, bootstrap CIs
@@ -36,6 +36,15 @@ From `scripts/explore_data.py` (full summary in [`reports/eda/summary.md`](repor
 
 ![Default rate by repayment status](reports/eda/default_rate_by_pay0.png)
 
+## Data layer
+
+- `creditrisk.data.load` renames columns (`PAY_0` becomes `pay_1` so all six monthly columns share one index), folds the undocumented codes into the documented "other" codes, drops 35 exact duplicate records, and validates the result against a strict pandera schema (`creditrisk.data.schema`). Parsed data is cached as parquet.
+- `creditrisk.data.split` makes a stratified 68/12/20 train/val/test split (20,376 / 3,596 / 5,993 rows, default rate 22.1% in each). Train is for CV and tuning, val for calibration and threshold choice, and test is only used once at the end.
+- `creditrisk.features.engineering` adds 12 features computed from the six-month history: utilisation, balance growth, how much of the previous bill was paid, delay counts and severity, and whether the latest month is worse than the client's usual.
+- `creditrisk.features.preprocess` has two preprocessors. The linear one applies a signed log to money columns, scales, and one-hot encodes categoricals plus `pay_1`. The tree one passes columns through unchanged. Both sit inside the model pipeline, so inference reuses exactly the same transform.
+
+A plain logistic regression on the linear preprocessor already gets 0.795 ROC-AUC on the validation split.
+
 ## Quick start
 
 ```bash
@@ -45,6 +54,7 @@ pip install -e .
 
 python -m creditrisk.data.download      # fetches + sha256-checks the dataset into data/raw
 python scripts/explore_data.py          # writes figures to reports/eda
+python -m creditrisk.data.split         # clean, validate, split -> data/processed/*.parquet
 pytest
 ```
 
