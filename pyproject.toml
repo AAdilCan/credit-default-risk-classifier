@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "credit-default-risk-classifier"
+version = "0.1.0"
+description = "Credit default risk classifier on the UCI Taiwan credit card dataset with imbalance handling, calibration, cost-aware thresholds, SHAP and a fairness audit"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Asım Adil Can", email = "adilcan007@gmail.com" }]
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
+    "xlrd>=2.0.1",
+    "scikit-learn>=1.5",
+    "imbalanced-learn>=0.12",
+    "xgboost>=2.0",
+    "lightgbm>=4.3",
+    "optuna>=4.0",
+    "shap>=0.46",
+    "pandera>=0.20",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "click>=8.1",
+    "PyYAML>=6.0",
+    "joblib>=1.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["src"]

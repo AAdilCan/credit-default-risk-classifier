@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+env/
+.env
+
+# Data and model artifacts (downloaded / generated, not versioned).
+# Anchored to the repo root so src/creditrisk/data is NOT ignored.
+/data/
+/models/
+*.joblib
+*.pkl
+
+# Optuna / experiment scratch
+*.db
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# AI assistant artifacts
+.claude/
+CLAUDE.md

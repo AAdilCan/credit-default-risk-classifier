@@ -1,0 +1,50 @@
+{
+  "rows": 30000,
+  "features": 23,
+  "default_rate": 0.2212,
+  "missing_values": 0,
+  "duplicate_rows_excluding_id": 35,
+  "undocumented_codes": {
+    "SEX": {},
+    "EDUCATION": {
+      "5": 280,
+      "6": 51,
+      "0": 14
+    },
+    "MARRIAGE": {
+      "0": 54
+    }
+  },
+  "pay_status_values": [
+    -2,
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "negative_bill_rows": {
+    "BILL_AMT1": 590,
+    "BILL_AMT2": 669,
+    "BILL_AMT3": 655,
+    "BILL_AMT4": 675,
+    "BILL_AMT5": 655,
+    "BILL_AMT6": 688
+  },
+  "zero_activity_rows": 795,
+  "top_spearman_with_target": {
+    "PAY_0": 0.292,
+    "PAY_2": 0.217,
+    "PAY_3": 0.195,
+    "PAY_4": 0.174,
+    "LIMIT_BAL": 0.17,
+    "PAY_AMT1": 0.16,
+    "PAY_5": 0.159,
+    "PAY_AMT2": 0.151
+  }
+}
