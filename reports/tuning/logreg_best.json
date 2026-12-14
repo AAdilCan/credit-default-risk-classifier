@@ -1,0 +1,11 @@
+{
+  "model": "logreg",
+  "metric": "log_loss",
+  "best_value": 0.43162617865494657,
+  "best_params": {
+    "C": 0.23546731105561342
+  },
+  "n_trials": 40,
+  "n_pruned": 18,
+  "seconds": 32.92830099999264
+}

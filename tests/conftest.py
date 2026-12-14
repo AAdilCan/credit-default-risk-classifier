@@ -42,3 +42,23 @@ def raw_frame(clean_frame: pd.DataFrame) -> pd.DataFrame:
     raw = clean_frame.reset_index()
     raw.columns = [c.upper() for c in raw.columns]
     return raw.rename(columns={"PAY_1": "PAY_0", "DEFAULT": "default payment next month"})
+
+
+@pytest.fixture
+def project_cfg(tmp_path):
+    """A Config whose data/models/reports dirs live in tmp_path, with splits already saved."""
+    from creditrisk.config import Config
+    from creditrisk.data.split import save_splits, stratified_split
+
+    cfg = Config.from_dict({
+        "seed": 0,
+        "data": {
+            "raw_dir": str(tmp_path / "raw"),
+            "processed_dir": str(tmp_path / "processed"),
+        },
+        "tuning": {"n_trials": 3, "cv_folds": 3, "timeout_seconds": 60},
+        "output": {"models_dir": str(tmp_path / "models"), "reports_dir": str(tmp_path / "reports")},
+    })
+    save_splits(stratified_split(make_clean_frame(n=600, seed=1), cfg.data, cfg.seed),
+                cfg.data.processed_dir)
+    return cfg

@@ -19,6 +19,8 @@ tuning:
   n_trials: 40
   cv_folds: 5
   timeout_seconds: 900
+  # Proper scoring rule: rewards calibrated probabilities, not just ranking.
+  metric: log_loss
 
 output:
   models_dir: models

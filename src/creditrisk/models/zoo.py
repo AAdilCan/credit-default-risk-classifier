@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 from imblearn.over_sampling import SMOTE
@@ -140,12 +140,14 @@ def build_model(
     y_train: np.ndarray,
     seed: int = 42,
     n_jobs: int = -1,
+    params: dict[str, Any] | None = None,
 ) -> Pipeline:
     """Return an unfitted ``engineer -> columns -> [SMOTE] -> classifier`` pipeline.
 
     ``y_train`` is only used to derive the class weight for the
     ``class_weight`` strategy; pass the labels of the data the pipeline will
-    be fitted on.
+    be fitted on. ``params`` overrides classifier hyperparameters (e.g. the
+    best Optuna trial) on top of the hand-picked defaults.
     """
     if name not in MODEL_SPECS:
         raise KeyError(f"unknown model {name!r}; expected one of {sorted(MODEL_SPECS)}")
@@ -159,5 +161,11 @@ def build_model(
     steps: list[tuple[str, object]] = list(build_preprocessor(spec.preprocessor).steps)
     if strategy == "smote":
         steps.append(("smote", SMOTE(k_neighbors=5, random_state=seed)))
-    steps.append(("model", spec.factory(seed, weight, n_jobs)))
+    classifier = spec.factory(seed, weight, n_jobs)
+    if params:
+        unknown = set(params) - set(classifier.get_params())
+        if unknown:
+            raise ValueError(f"{name} does not accept parameters {sorted(unknown)}")
+        classifier.set_params(**params)
+    steps.append(("model", classifier))
     return Pipeline(steps)

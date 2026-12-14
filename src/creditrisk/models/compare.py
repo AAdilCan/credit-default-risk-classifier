@@ -242,21 +242,17 @@ def to_markdown(summary: pd.DataFrame) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="CV comparison of models x imbalance strategies")
-    parser.add_argument("--config", default="configs/default.yaml")
-    parser.add_argument("--models", nargs="+", default=list(MODEL_SPECS), choices=list(MODEL_SPECS))
-    parser.add_argument("--strategies", nargs="+", default=list(STRATEGIES), choices=list(STRATEGIES))
-    parser.add_argument("--n-jobs", type=int, default=-1)
-    args = parser.parse_args(argv)
-
-    setup_logging()
-    cfg = Config.from_yaml(args.config)
+def run_and_save(
+    cfg: Config,
+    models: Sequence[str] = tuple(MODEL_SPECS),
+    strategies: Sequence[Strategy] = STRATEGIES,
+    n_jobs: int = -1,
+) -> pd.DataFrame:
+    """Run the comparison on the train split and write CSV/markdown/plot to reports/cv."""
     X, y = load_splits(cfg.data.processed_dir).xy("train")
     logger.info("comparing on %d train rows, %d folds", len(X), cfg.tuning.cv_folds)
-
     folds, oof = run_comparison(
-        X, y, cfg.cost, args.models, args.strategies, cfg.tuning.cv_folds, cfg.seed, args.n_jobs
+        X, y, cfg.cost, models, strategies, cfg.tuning.cv_folds, cfg.seed, n_jobs
     )
     summary = summarise(folds, oof, y, cfg.cost)
 
@@ -267,6 +263,18 @@ def main(argv: list[str] | None = None) -> None:
     (out_dir / "cv_summary.md").write_text(to_markdown(summary))
     plot_comparison(summary, out_dir / "cv_comparison.png")
     logger.info("wrote CV results to %s", out_dir)
+    return summary
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="CV comparison of models x imbalance strategies")
+    parser.add_argument("--config", default="configs/default.yaml")
+    parser.add_argument("--models", nargs="+", default=list(MODEL_SPECS), choices=list(MODEL_SPECS))
+    parser.add_argument("--strategies", nargs="+", default=list(STRATEGIES), choices=list(STRATEGIES))
+    parser.add_argument("--n-jobs", type=int, default=-1)
+    args = parser.parse_args(argv)
+    setup_logging()
+    run_and_save(Config.from_yaml(args.config), args.models, args.strategies, args.n_jobs)
 
 
 if __name__ == "__main__":

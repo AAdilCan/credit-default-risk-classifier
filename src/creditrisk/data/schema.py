@@ -50,3 +50,6 @@ CLEAN_SCHEMA = pa.DataFrameSchema(
     ordered=False,
     name="credit_default_clean",
 )
+
+# Inference input: the same contract minus the label.
+FEATURE_SCHEMA = CLEAN_SCHEMA.remove_columns([TARGET_COLUMN]).set_name("credit_default_features")

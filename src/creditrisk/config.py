@@ -69,8 +69,12 @@ class TuningConfig:
     n_trials: int = 40
     cv_folds: int = 5
     timeout_seconds: int | None = 900
+    # "log_loss" (minimised) or "roc_auc" (maximised).
+    metric: str = "log_loss"
 
     def __post_init__(self) -> None:
+        if self.metric not in ("log_loss", "roc_auc"):
+            raise ValueError(f"metric must be 'log_loss' or 'roc_auc', got {self.metric!r}")
         if self.n_trials < 1:
             raise ValueError(f"n_trials must be >= 1, got {self.n_trials}")
         if self.cv_folds < 2:

@@ -1,0 +1,18 @@
+{
+  "model": "xgboost",
+  "metric": "log_loss",
+  "best_value": 0.4244892555459721,
+  "best_params": {
+    "n_estimators": 900,
+    "learning_rate": 0.012207151040811179,
+    "max_depth": 5,
+    "min_child_weight": 1.212430371234078,
+    "subsample": 0.9408913599907198,
+    "colsample_bytree": 0.940907040108077,
+    "reg_lambda": 14.38643726014636,
+    "gamma": 2.9723000474063177
+  },
+  "n_trials": 40,
+  "n_pruned": 15,
+  "seconds": 211.7587236249965
+}

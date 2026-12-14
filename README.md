@@ -19,7 +19,7 @@ I'm building this to go past "train XGBoost, report accuracy". The questions I c
 - [x] Scaffold, typed config, checksum-verified download, EDA
 - [x] Data layer: cleaning, schema validation, splits, feature engineering
 - [x] Model zoo + imbalance strategies + CV comparison
-- [ ] Optuna tuning, training pipeline, CLI
+- [x] Optuna tuning, training pipeline, CLI
 - [ ] Evaluation: ROC/PR, calibration, cost-aware threshold, bootstrap CIs
 - [ ] SHAP explanations + fairness audit
 - [ ] Documentation and final results
@@ -72,19 +72,39 @@ What I took from it:
 
 For the next step I'm tuning XGBoost and LightGBM with no resampling, and keeping logistic regression as the interpretable baseline. Imbalance gets handled where it belongs: calibration plus a cost-aware threshold chosen on the validation split.
 
+## Tuning
+
+`creditrisk tune` runs 40 Optuna TPE trials per model, minimising 5-fold CV log loss on the train split, with a median pruner that drops weak trials after two folds. I tune on log loss instead of AUC because the probabilities drive a cost decision later, and AUC can't tell a well-scaled model from an overconfident one. Results: [`reports/tuning/`](reports/tuning).
+
+| model | CV log loss, defaults | CV log loss, tuned | trials (pruned) | time | val ROC-AUC | val Brier | val cost @ 1/6 |
+|---|---|---|---|---|---|---|---|
+| xgboost | 0.4284 | 0.4245 | 40 (15) | 212 s | 0.8001 | 0.1298 | 0.530 |
+| lightgbm | 0.4294 | 0.4247 | 40 (5) | 433 s | 0.8015 | 0.1296 | 0.520 |
+| logreg | 0.4317 | 0.4316 | 40 (18) | 33 s | 0.7949 | 0.1313 | 0.510 |
+
+Both boosters ended up at slow learning rates with heavy L2 (`reg_lambda` 7–14), which is what you'd expect on a noisy target where the CV std of AUC is about 0.01. Tuning helps them a little, and logistic regression barely moves. On validation, logistic regression has the lowest cost at the untuned Bayes threshold even with about 0.006 less AUC. That's one split of 3,596 clients, so I'm not reading anything into it until the evaluation step adds calibration, a tuned threshold and bootstrap confidence intervals.
+
+Each trained model is saved as a bundle (`creditrisk.train.ModelBundle`) holding the fitted pipeline, its decision threshold and metadata: params, training rows, library versions and the full config. `predict` validates its input against the training schema before scoring.
+
 ## Quick start
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .
+pip install -e .            # installs the `creditrisk` command
 
-python -m creditrisk.data.download      # fetches + sha256-checks the dataset into data/raw
-python scripts/explore_data.py          # writes figures to reports/eda
-python -m creditrisk.data.split         # clean, validate, split -> data/processed/*.parquet
-python -m creditrisk.models.compare     # 4 models x 3 imbalance strategies, 5-fold CV (~75 s on 10 cores)
+creditrisk prepare                        # download (sha256-checked), clean, validate, split
+creditrisk compare                        # 4 models x 3 imbalance strategies, 5-fold CV (~75 s on 10 cores)
+creditrisk tune --model lightgbm          # Optuna, 40 trials, CV log loss -> reports/tuning/
+creditrisk train --model lightgbm         # fits on train with tuned params -> models/lightgbm.joblib
+creditrisk evaluate --model lightgbm      # validation split metrics + cost -> reports/eval/
+creditrisk predict --model lightgbm --input clients.csv --output scores.csv
 pytest
 ```
+
+`python scripts/explore_data.py` regenerates the EDA figures in `reports/eda`.
+
+`predict` expects the cleaned column names (`limit_bal, sex, education, marriage, age, pay_1..6, bill_amt1..6, pay_amt1..6`, optional `id`). Input is validated against the same pandera schema as training data, so an out-of-range code fails loudly instead of being scored.
 
 ## License
 
