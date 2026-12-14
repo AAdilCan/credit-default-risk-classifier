@@ -18,7 +18,7 @@ I'm building this to go past "train XGBoost, report accuracy". The questions I c
 
 - [x] Scaffold, typed config, checksum-verified download, EDA
 - [x] Data layer: cleaning, schema validation, splits, feature engineering
-- [ ] Model zoo + imbalance strategies + CV comparison
+- [x] Model zoo + imbalance strategies + CV comparison
 - [ ] Optuna tuning, training pipeline, CLI
 - [ ] Evaluation: ROC/PR, calibration, cost-aware threshold, bootstrap CIs
 - [ ] SHAP explanations + fairness audit
@@ -45,6 +45,33 @@ From `scripts/explore_data.py` (full summary in [`reports/eda/summary.md`](repor
 
 A plain logistic regression on the linear preprocessor already gets 0.795 ROC-AUC on the validation split.
 
+## Model comparison
+
+`creditrisk.models.compare` cross-validates 4 models (logistic regression, random forest, XGBoost, LightGBM) x 3 imbalance strategies (none, class weights, SMOTE) with 5 stratified folds on the train split. All 12 configurations share the same folds, so I compare strategies with per-fold paired differences instead of overlapping error bars. The fold-to-fold AUC std (~0.010) is bigger than most of the effects. Full table: [`reports/cv/cv_summary.md`](reports/cv/cv_summary.md).
+
+| model | strategy | ROC-AUC | Δ AUC vs none (paired) | Brier | cost @ 1/6 | cost, tuned threshold |
+|---|---|---|---|---|---|---|
+| random_forest | none | 0.7851 | — | 0.1339 | 0.549 | 0.548 |
+| xgboost | none | 0.7842 | — | 0.1344 | 0.544 | 0.542 |
+| lightgbm | none | 0.7833 | — | 0.1347 | 0.547 | 0.541 |
+| logreg | none | 0.7792 | — | 0.1353 | 0.548 | 0.544 |
+| xgboost | class_weight | 0.7832 | -0.0011 ± 0.0023 | 0.1733 | 0.659 | 0.540 |
+| logreg | class_weight | 0.7801 | +0.0009 ± 0.0010 | 0.1823 | 0.755 | 0.545 |
+| lightgbm | smote | 0.7667 | -0.0166 ± 0.0049 | 0.1455 | 0.587 | 0.566 |
+| xgboost | smote | 0.7652 | -0.0191 ± 0.0036 | 0.1474 | 0.595 | 0.564 |
+
+Cost is per client with a missed default = 5 and a false alarm = 1. "Approve everyone" costs 1.10 per client, so the best configurations cut expected losses roughly in half.
+
+What I took from it:
+
+- **Class weights don't change ranking, only the probability scale.** AUC moves by about 0.001 either way. Brier gets much worse because the probabilities are inflated, and at the textbook Bayes threshold (1/6) cost goes up by 14–38%. Once the threshold is re-tuned (it moves from ~0.15 to 0.31–0.39), the cost is the same as with no weighting. Weighting is just a threshold shift with extra calibration damage.
+- **SMOTE actively hurts the boosted trees** (-0.017 / -0.019 AUC, both more than 4 paired standard deviations) and never helps any model. Interpolating between clients gives fractional repayment-status codes that don't exist in the real data, and the boosters split on exactly those codes.
+- **Boosting buys only about +0.005 AUC over a logistic regression with good features.** After threshold tuning the cost difference is about 0.003 per client. It's real but small, and that matters when you weigh it against explainability.
+
+![CV comparison](reports/cv/cv_comparison.png)
+
+For the next step I'm tuning XGBoost and LightGBM with no resampling, and keeping logistic regression as the interpretable baseline. Imbalance gets handled where it belongs: calibration plus a cost-aware threshold chosen on the validation split.
+
 ## Quick start
 
 ```bash
@@ -55,6 +82,7 @@ pip install -e .
 python -m creditrisk.data.download      # fetches + sha256-checks the dataset into data/raw
 python scripts/explore_data.py          # writes figures to reports/eda
 python -m creditrisk.data.split         # clean, validate, split -> data/processed/*.parquet
+python -m creditrisk.models.compare     # 4 models x 3 imbalance strategies, 5-fold CV (~75 s on 10 cores)
 pytest
 ```
 
